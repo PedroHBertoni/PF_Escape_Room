@@ -1,10 +1,7 @@
-
 import gleam/list
 import gleam/string
+import objeto.{type Objeto, examinar}
 
-import enigma
-import objeto
-import jogador
 
 pub type Ambiente {
   Ambiente(
@@ -12,74 +9,68 @@ pub type Ambiente {
     descricao: String,
     objetos: List(objeto.Objeto),
     saidas: List(String),
-    enigmas: List(enigma.Enigma),
+    acessivel: Bool,
   )
 }
 
-// Apresenta as informações gerais de um ambiente
-pub fn explorar(ambiente: Ambiente) -> String {
-  let objetos_txt = listar_objetos(ambiente)
-  let enigmas_txt = listar_enigmas(ambiente)
+// Enumera cada string de uma *lista*
+fn enumera(lista: List(String), index: Int) -> List(String) {
+  case lista {
+    [] -> []
+    [prim, ..resto] -> ["  " <> string.from_int(index) <> ". " <> prim] ++ enumera(resto, index + 1)
+  }
+}
 
+// Apresenta as informacoes gerais de um *ambi*
+pub fn explorar_ambiente(ambiente: Ambiente) -> String {
+  let obj_descricoes = list.map(ambiente.objetos, fn(obj) {objeto.examinar(obj)})
+  let obj_formatados = case obj_descricoes {
+    [] -> "Nenhum objeto aparente."
+    _ -> " \n Objetos: " <> string.join(enumera(obj_descricoes, 1), "\n")
+  }
+  let saidas_formatados = enumera(ambiente.saidas, 1)
   string.join(
-    [
-      ambiente.nome,
-      ambiente.descricao,
-      "Objetos: " <> string.join(objetos_txt, ", "),
-      "Saídas: " <> string.join(ambiente.saidas, ", "),
-      "Enigmas: " <> string.join(enigmas_txt, ", "),
-    ],
-    "\n",
+    ["---- " <> ambiente.nome <> " ----",
+    "\"" <> ambiente.descricao <> "\"",
+    obj_formatados,
+    " \n Saidas: " <> string.join(saidas_formatados, "\n")], "\n",
   )
 }
 
-// Retorna os nomes dos objetos presentes
-pub fn listar_objetos(ambiente: Ambiente) -> List(String) {
-  list.map(ambiente.objetos, fn(obj) { obj.nome })
-}
-// Retorna os nomes dos enigmas presentes
-pub fn listar_enigmas(ambiente: Ambiente) -> List(String) {
-  list.map(ambiente.enigmas, fn(enigma) { enigma.nome })
-}
-
-// Verifica se determinada saída pertence ao ambiente.
-pub fn verificar_saida(ambiente: Ambiente, destino: String) -> Bool {
-  contem_texto(ambiente.saidas, destino)
-}
-
-// Busca um objeto no ambiente
+// Retorna um objeto com *nome* se ele estiver presente no ambiente
 pub fn buscar_objeto(ambiente: Ambiente, nome: String) -> Result(objeto.Objeto, Nil) {
   buscar_objeto_lista(ambiente.objetos, nome)
 }
 
-// Busca um enigma no ambiente
-pub fn buscar_enigma(ambiente: Ambiente,nome: String) -> Result(enigma.Enigma, Nil) {
-  buscar_enigma_lista(ambiente.enigmas, nome)
-}
-
-// Verifica se um texto está presente em uma lista.
-fn contem_texto(lista: List(String), texto: String) -> Bool {
-  case lista {
-    [] -> False
-    [prim, .._] if prim == texto -> True
-    [_, ..resto] -> contem_texto(resto, texto)
-  }
-}
-
-// Procura um objeto recursivamente
 fn buscar_objeto_lista(objetos: List(objeto.Objeto), nome: String) -> Result(objeto.Objeto, Nil) {
   case objetos {
     [] -> Error(Nil)
-    [prim, .._] if prim.nome == nome -> Ok(prim)
-    [_, ..resto] -> buscar_objeto_lista(resto, nome)
+    [prim, ..resto] ->
+      case prim.nome == nome {
+        True -> Ok(prim)
+        False -> buscar_objeto_lista(resto, nome)
+      }
   }
 }
 
-// Procura um enigma recursivamente
-fn buscar_enigma_lista(enigmas: List(enigma.Enigma), nome: String) -> Result(enigma.Enigma, Nil) {
-  case enigmas {
-    [] -> Error(Nil)
-    [prim, .._] if prim.nome == nome -> Ok(prim)
-    [_, ..resto] -> buscar_enigma_lista(resto, nome)
+
+// Atualiza um objeto presente no ambiente
+pub fn atualizar_objeto(ambiente: Ambiente, novo_objeto: objeto.Objeto) -> Result(Ambiente, Nil) {
+  case buscar_objeto(ambiente, novo_objeto.nome) {
+    Error(Nil) -> Error(Nil)
+
+    Ok(_) -> {
+      let novos_objetos = list.map(
+        ambiente.objetos,
+        fn(objeto) {
+          case objeto.nome == novo_objeto.nome {
+            True -> novo_objeto
+            False -> objeto
+          }
+        },
+      )
+
+      Ok(Ambiente(..ambiente, objetos: novos_objetos))
+    }
   }
 }
