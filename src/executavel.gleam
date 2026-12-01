@@ -2616,7 +2616,7 @@ fn iniciar_jogo() -> Jogo {
   let jogo =
     Jogo(
       criar_jogador_fase1("Jogador"),
-      [criar_fase1(30), criar_fase2(30), criar_fase3(30)],
+      [criar_fase1(30), criar_fase2(30), criar_fase3(60)],
       1,
       EmAndamento,
     )
